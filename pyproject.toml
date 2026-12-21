@@ -37,3 +37,4 @@ jupyter_services = ["widgets/*.js", "widgets/*.css"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["src"]

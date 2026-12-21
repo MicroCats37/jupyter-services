@@ -11,6 +11,7 @@ AnyWidget y Pillow.
 from __future__ import annotations
 
 import io
+from pathlib import Path
 from typing import Any
 
 import anywidget
@@ -77,6 +78,9 @@ def encode(image: np.ndarray, codec: str = "jpeg", quality: int = 80) -> bytes:
     return buffer.getvalue()
 
 
+_ASSET_DIR = Path(__file__).resolve().parent
+
+
 class Player(anywidget.AnyWidget):
     """Un visor de imágenes dentro del notebook.
 
@@ -85,8 +89,8 @@ class Player(anywidget.AnyWidget):
     otras salidas. Las llamadas repetidas a ``close()`` son seguras.
     """
 
-    _esm = "player.js"
-    _css = "player.css"
+    _esm = _ASSET_DIR / "player.js"
+    _css = _ASSET_DIR / "player.css"
 
     meta = traitlets.Dict(default_value={}).tag(sync=True)
     layout = traitlets.Dict(default_value={}).tag(sync=True)
