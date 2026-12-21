@@ -72,7 +72,7 @@ The installer creates:
 - Repository: `$HOME/services/jupyter-services`
 - Virtual environment: `$HOME/.venvs/jupyter-services`
 - Notebook root: `$HOME/jupyter-workspace`
-- Secret environment: `$HOME/.config/jupyter-services/environment` (mode `600`)
+- Service environment: `$HOME/.config/jupyter-services/environment` (mode `600`)
 - User unit: `$HOME/.config/systemd/user/jupyter-services.service`
 
 The defaults are the Tailscale address `100.105.57.2`, port `8890`, and
@@ -104,14 +104,6 @@ From a device connected to the same tailnet, open:
 http://100.105.57.2:8890/lab
 ```
 
-Read the token locally on the AGX and paste it into JupyterLab's login form. Do
-not append it to the URL or place it in shell command arguments:
-
-```bash
-sed -n 's/^JUPYTER_SERVICES_TOKEN=//p' \
-  "$HOME/.config/jupyter-services/environment"
-```
-
 For an explicit source update, update the clone first and then rerun the
 installer. The installer intentionally does not run Git commands:
 
@@ -123,20 +115,16 @@ git pull --ff-only
 
 ### Deployment security
 
-- The installer generates a cryptographically random token once and preserves it
-  across updates. It never prints the token.
-- The token is read by Jupyter from the mode-`600` environment file. It does not
-  appear in the unit or `ExecStart` process arguments. INFO startup logging is
-  disabled so token-bearing startup URLs are not written to the user journal;
-  warnings and errors remain available.
+- Authentication is intentionally disabled for this fixed edge workspace. Anyone
+  on the same tailnet who can reach the port can execute code as the `jetson` user.
 - Jupyter binds only to the configured Tailscale IPv4 address and uses no port
   fallback. The service is not exposed on `0.0.0.0`.
 - Jupyter's origin and XSRF checks remain enabled. Remote Host headers are allowed
   because direct access uses a non-loopback Tailscale IP.
 - The URL uses HTTP because Tailscale encrypts traffic between tailnet devices.
   Do not expose this listener to the public internet or a non-Tailscale network.
-- A Jupyter session permits arbitrary code execution as the `jetson` user. Treat
-  its token as a password and keep notebook contents trusted.
+- A Jupyter session permits arbitrary code execution as the `jetson` user. Keep
+  tailnet membership restricted and notebook contents trusted.
 
 Do not place camera URLs, passwords, tokens, or other credentials in this
 repository. Device configuration belongs in the generated host environment file.

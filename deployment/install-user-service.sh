@@ -30,8 +30,6 @@ python3 - "$ENV_FILE" "$BIND" "$PORT" "$ROOT" <<'PY'
 import ipaddress
 import os
 from pathlib import Path
-import re
-import secrets
 import sys
 import tempfile
 
@@ -60,24 +58,9 @@ if not root.is_absolute():
 if any(character in str(root) for character in "\r\n\0"):
     raise SystemExit("JUPYTER_SERVICES_ROOT contains an invalid character")
 
-token = None
 if env_path.exists():
     if env_path.is_symlink():
         raise SystemExit(f"Refusing to replace symlink: {env_path}")
-    for line in env_path.read_text(encoding="utf-8").splitlines():
-        if not line.startswith("JUPYTER_SERVICES_TOKEN="):
-            continue
-        candidate = line.partition("=")[2].strip()
-        if candidate.startswith('"') and candidate.endswith('"'):
-            candidate = candidate[1:-1]
-        if candidate:
-            token = candidate
-        break
-
-if token is None:
-    token = secrets.token_urlsafe(48)
-elif re.fullmatch(r"[A-Za-z0-9_-]{32,}", token) is None:
-    raise SystemExit("Existing JUPYTER_SERVICES_TOKEN is not a valid URL-safe token")
 
 def quote(value: str) -> str:
     return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
@@ -87,7 +70,6 @@ contents = "\n".join(
         f"JUPYTER_SERVICES_BIND={address}",
         f"JUPYTER_SERVICES_PORT={port}",
         f"JUPYTER_SERVICES_ROOT={quote(str(root))}",
-        f"JUPYTER_SERVICES_TOKEN={token}",
         "",
     )
 )
@@ -136,4 +118,4 @@ else
 fi
 
 printf 'JupyterLab user service installed at http://%s:%s/lab\n' "$BIND" "$PORT"
-printf 'Read the token from %s; it was not printed.\n' "$ENV_FILE"
+printf '%s\n' "Authentication is disabled; access remains restricted to Tailscale."

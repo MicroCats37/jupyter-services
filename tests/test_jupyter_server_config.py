@@ -18,7 +18,6 @@ def environment(**overrides):
         "JUPYTER_SERVICES_BIND": "100.105.57.2",
         "JUPYTER_SERVICES_PORT": "8890",
         "JUPYTER_SERVICES_ROOT": "/home/jetson/jupyter-workspace",
-        "JUPYTER_SERVICES_TOKEN": "a" * 64,
     }
     values.update(overrides)
     return values
@@ -40,15 +39,10 @@ def test_configure_applies_secure_server_settings():
     assert config.ServerApp.port_retries == 0
     assert config.ServerApp.log_level == "WARN"
     assert config.ServerApp.allow_remote_access is True
-    assert config.ServerApp.allow_unauthenticated_access is False
-    assert config.IdentityProvider.token == "a" * 64
+    assert config.ServerApp.allow_unauthenticated_access is True
+    assert config.IdentityProvider.token == ""
     assert not hasattr(config.ServerApp, "disable_check_xsrf")
     assert not hasattr(config.ServerApp, "allow_origin")
-
-
-def test_token_is_required():
-    with pytest.raises(RuntimeError, match="TOKEN is required"):
-        load_settings(environment(JUPYTER_SERVICES_TOKEN=""))
 
 
 @pytest.mark.parametrize(

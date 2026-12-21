@@ -20,7 +20,6 @@ class Settings:
     bind: str
     port: int
     root: str
-    token: str
 
 
 def load_settings(environ: Mapping[str, str] | None = None) -> Settings:
@@ -50,17 +49,10 @@ def load_settings(environ: Mapping[str, str] | None = None) -> Settings:
     if not posixpath.isabs(root):
         raise RuntimeError("JUPYTER_SERVICES_ROOT must be an absolute path")
 
-    token = env.get("JUPYTER_SERVICES_TOKEN", "").strip()
-    if not token:
-        raise RuntimeError("JUPYTER_SERVICES_TOKEN is required")
-    if any(character.isspace() for character in token):
-        raise RuntimeError("JUPYTER_SERVICES_TOKEN must not contain whitespace")
-
     return Settings(
         bind=str(bind_address),
         port=port,
         root=root,
-        token=token,
     )
 
 
@@ -75,8 +67,9 @@ def configure(config, environ: Mapping[str, str] | None = None) -> Settings:
     config.ServerApp.port_retries = 0
     config.ServerApp.log_level = "WARN"
     config.ServerApp.allow_remote_access = True
-    config.ServerApp.allow_unauthenticated_access = False
-    config.IdentityProvider.token = settings.token
+    # This edge workspace is intentionally login-free inside its Tailscale bind.
+    config.ServerApp.allow_unauthenticated_access = True
+    config.IdentityProvider.token = ""
     return settings
 
 
