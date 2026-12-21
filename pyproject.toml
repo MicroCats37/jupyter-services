@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "jupyter-services"
+version = "0.1.0"
+description = "Reproductor modular dentro de JupyterLab para validar pipelines de visión"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "Proprietary" }
+
+# El núcleo (Player, Grid, Overlay, controles) sólo necesita NumPy y AnyWidget:
+# importar el reproductor no debe inicializar CUDA ni abrir conexiones.
+dependencies = [
+    "numpy>=1.24",
+    "anywidget>=0.9",
+    "ipywidgets>=8.1",
+    "pillow>=10",
+]
+
+[project.optional-dependencies]
+# Adapta un frame a tensor en GPU (Kornia + PyTorch CUDA).
+torch = ["torch", "kornia"]
+# Decodificación por GStreamer (RTSP y archivos).
+gstreamer = ["PyGObject"]
+# JupyterLab como banco de trabajo.
+notebook = ["jupyterlab>=4"]
+# Pruebas.
+test = ["pytest>=7"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+jupyter_services = ["widgets/*.js", "widgets/*.css"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

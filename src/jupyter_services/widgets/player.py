@@ -1,0 +1,154 @@
+"""Player: muestra una imagen en un Canvas dentro de Jupyter.
+
+El frame viaja como mensaje binario transitorio por el canal interno del widget
+(no base64, no dentro del ``.ipynb``). El estado ligero (meta, layout, codec) sí
+se sincroniza como traitlets.
+
+Importar este módulo no inicializa CUDA ni abre conexiones: sólo necesita NumPy,
+AnyWidget y Pillow.
+"""
+
+from __future__ import annotations
+
+import io
+from typing import Any
+
+import anywidget
+import numpy as np
+import traitlets
+from PIL import Image
+
+
+def to_rgb_uint8(image: Any) -> np.ndarray:
+    """Lleva la imagen a RGB uint8 HWC.
+
+    Acepta tensor de torch (CHW o ``[1, C, H, W]``), NumPy RGB uint8 HWC, gris
+    HW y flotantes en ``[0, 1]``. Rechaza formatos ambiguos con un error claro.
+    """
+
+    array = image
+    if hasattr(array, "detach"):  # tensor de torch
+        array = array.detach().to("cpu").numpy()
+
+    array = np.asarray(array)
+
+    if array.ndim == 4 and array.shape[0] == 1:  # [1, C, H, W] -> [C, H, W]
+        array = array[0]
+
+    if (
+        array.ndim == 3
+        and array.shape[0] in (1, 3)
+        and array.shape[-1] not in (1, 3)
+    ):
+        array = np.transpose(array, (1, 2, 0))  # CHW -> HWC
+
+    if array.ndim == 2:  # gris HW -> RGB
+        array = np.stack([array] * 3, axis=-1)
+
+    if array.ndim == 3 and array.shape[-1] == 1:
+        array = np.repeat(array, 3, axis=-1)
+
+    if array.ndim != 3 or array.shape[-1] != 3:
+        raise ValueError(
+            f"formato de imagen ambiguo: {array.shape}. Se espera RGB uint8 HWC, "
+            "gris HW o tensor CHW/[1, C, H, W]."
+        )
+
+    if array.dtype != np.uint8:
+        if np.issubdtype(array.dtype, np.floating):
+            array = np.clip(array * 255.0, 0, 255).astype(np.uint8)
+        else:
+            array = array.astype(np.uint8)
+
+    return array
+
+
+def encode(image: np.ndarray, codec: str = "jpeg", quality: int = 80) -> bytes:
+    """Codifica la imagen a JPEG (previsualización) o PNG (sin pérdidas)."""
+
+    pil = Image.fromarray(image, mode="RGB")
+    buffer = io.BytesIO()
+
+    if codec == "png":
+        pil.save(buffer, format="PNG")
+    else:
+        pil.save(buffer, format="JPEG", quality=int(quality))
+
+    return buffer.getvalue()
+
+
+class Player(anywidget.AnyWidget):
+    """Un visor de imágenes dentro del notebook.
+
+    ``display()`` lo muestra una vez; ``update()`` reenvía el frame sin
+    regenerar la salida de la celda; ``close()`` libera el widget sin detener
+    otras salidas. Las llamadas repetidas a ``close()`` son seguras.
+    """
+
+    _esm = "player.js"
+    _css = "player.css"
+
+    meta = traitlets.Dict(default_value={}).tag(sync=True)
+    layout = traitlets.Dict(default_value={}).tag(sync=True)
+    codec = traitlets.Unicode("jpeg").tag(sync=True)
+    quality = traitlets.Int(80).tag(sync=True)
+
+    def __init__(self, **kwargs: Any) -> None:
+        super().__init__(**kwargs)
+        self._closed = False
+
+    @property
+    def closed(self) -> bool:
+        return self._closed
+
+    def display(self) -> "Player":
+        from IPython.display import display
+
+        display(self)
+        return self
+
+    def update(
+        self,
+        image: Any,
+        *,
+        meta: dict | None = None,
+        layout: dict | None = None,
+        codec: str | None = None,
+        quality: int | None = None,
+    ) -> "Player":
+        """Reenvía un frame al visor sin regenerar la salida de la celda."""
+
+        if self._closed:
+            return self
+
+        if meta is not None:
+            self.meta = dict(meta)
+        if layout is not None:
+            self.layout = dict(layout)
+        if codec is not None:
+            self.codec = codec
+        if quality is not None:
+            self.quality = int(quality)
+
+        rgb = to_rgb_uint8(image)
+        payload = encode(rgb, self.codec, self.quality)
+
+        self.send(
+            {
+                "kind": "frame",
+                "codec": self.codec,
+                "meta": self.meta,
+                "layout": self.layout,
+                "size": [int(rgb.shape[1]), int(rgb.shape[0])],
+            },
+            buffers=[payload],
+        )
+        return self
+
+    def close(self) -> None:
+        """Libera el widget. No detiene otras salidas."""
+
+        if self._closed:
+            return
+        self._closed = True
+        self.send({"kind": "close"})
