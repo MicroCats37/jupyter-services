@@ -38,7 +38,7 @@ def test_configure_applies_secure_server_settings():
     assert config.ServerApp.root_dir == "/home/jetson/jupyter-workspace"
     assert config.ServerApp.open_browser is False
     assert config.ServerApp.port_retries == 0
-    assert config.ServerApp.log_level == "WARNING"
+    assert config.ServerApp.log_level == "WARN"
     assert config.ServerApp.allow_remote_access is True
     assert config.ServerApp.allow_unauthenticated_access is False
     assert config.IdentityProvider.token == "a" * 64
