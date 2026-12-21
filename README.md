@@ -7,9 +7,10 @@ The project is intentionally independent from the production pantograph worker.
 Its core can display NumPy images without opening RTSP connections or initializing
 CUDA. PyTorch, Kornia, GStreamer, and JupyterLab are optional integrations.
 
-> **Status:** Work in progress. The reusable player, grid compositor, initial
-> pantograph geometry experiment, and native Jetson JupyterLab deployment are
-> present. RTSP sources and runtime orchestration are not implemented yet.
+> **Status:** Work in progress. The reusable player, grid compositor, C4 geometry,
+> and first directional pantograph experiment are present. The detector is not
+> yet validated on real footage; RTSP sources and runtime orchestration remain
+> future work.
 
 ## Current capabilities
 
@@ -17,6 +18,9 @@ CUDA. PyTorch, Kornia, GStreamer, and JupyterLab are optional integrations.
 - NumPy or PyTorch grid compositor with letterboxing.
 - Explicit unavailable cells instead of reusing stale frame data.
 - Experimental A/B/C/P pantograph geometry and configurable 120/80 cm rule.
+- One-frame directional Torch/Kornia detector with named intermediate views,
+  bounded batched line scoring, explicit indeterminate states, and an optional
+  read-only adapter for comparison with the production detector.
 - Pure CPU tests that require no camera, CUDA device, or Jetson connection.
 
 ## Development
