@@ -7,9 +7,9 @@ The project is intentionally independent from the production pantograph worker.
 Its core can display NumPy images without opening RTSP connections or initializing
 CUDA. PyTorch, Kornia, GStreamer, and JupyterLab are optional integrations.
 
-> **Status:** Work in progress. The reusable player, grid compositor, and initial
-> pantograph geometry experiment are present. RTSP sources, runtime orchestration,
-> and the Jetson `systemd` deployment are not implemented yet.
+> **Status:** Work in progress. The reusable player, grid compositor, initial
+> pantograph geometry experiment, and native Jetson JupyterLab deployment are
+> present. RTSP sources and runtime orchestration are not implemented yet.
 
 ## Current capabilities
 
@@ -53,10 +53,90 @@ player.update(mosaic.image, layout=mosaic.layout)
 
 ## Jetson deployment
 
-The intended target is an NVIDIA Jetson AGX Orin running the service natively,
-without Docker. Deployment files and `systemd` units will be added only after the
-runtime, RTSP source, and device-specific dependencies have been validated.
+The target is an NVIDIA Jetson AGX Orin running Ubuntu/JetPack. JupyterLab runs
+natively in a dedicated virtual environment as a lingering user service; Docker,
+root access, and the unrelated `jupyterlab.service` are not used.
+
+Run these commands as the `jetson` user on the AGX:
+
+```bash
+mkdir -p "$HOME/services"
+git clone https://github.com/MicroCats37/jupyter-services.git \
+  "$HOME/services/jupyter-services"
+cd "$HOME/services/jupyter-services"
+./deployment/install-user-service.sh
+```
+
+The installer creates:
+
+- Repository: `$HOME/services/jupyter-services`
+- Virtual environment: `$HOME/.venvs/jupyter-services`
+- Notebook root: `$HOME/jupyter-workspace`
+- Secret environment: `$HOME/.config/jupyter-services/environment` (mode `600`)
+- User unit: `$HOME/.config/systemd/user/jupyter-services.service`
+
+The defaults are the Tailscale address `100.105.57.2`, port `8890`, and
+`$HOME/jupyter-workspace`. To override them, pass all desired values whenever the
+installer is rerun:
+
+```bash
+JUPYTER_SERVICES_BIND=100.105.57.2 \
+JUPYTER_SERVICES_PORT=8890 \
+JUPYTER_SERVICES_ROOT="$HOME/jupyter-workspace" \
+./deployment/install-user-service.sh
+```
+
+Only IPv4 addresses in Tailscale's `100.64.0.0/10` range are accepted. Wildcard,
+loopback, and LAN binds are rejected. Ports `8888` and `8892` are already in use
+on the target and must not be selected.
+
+Check the installed service without `sudo`:
+
+```bash
+systemctl --user status jupyter-services.service
+journalctl --user -u jupyter-services.service -n 100 --no-pager
+systemctl --user is-enabled jupyter-services.service
+```
+
+From a device connected to the same tailnet, open:
+
+```text
+http://100.105.57.2:8890/lab
+```
+
+Read the token locally on the AGX and paste it into JupyterLab's login form. Do
+not append it to the URL or place it in shell command arguments:
+
+```bash
+sed -n 's/^JUPYTER_SERVICES_TOKEN=//p' \
+  "$HOME/.config/jupyter-services/environment"
+```
+
+For an explicit source update, update the clone first and then rerun the
+installer. The installer intentionally does not run Git commands:
+
+```bash
+cd "$HOME/services/jupyter-services"
+git pull --ff-only
+./deployment/install-user-service.sh
+```
+
+### Deployment security
+
+- The installer generates a cryptographically random token once and preserves it
+  across updates. It never prints the token.
+- The token is read by Jupyter from the mode-`600` environment file. It does not
+  appear in the unit or `ExecStart` process arguments. INFO startup logging is
+  disabled so token-bearing startup URLs are not written to the user journal;
+  warnings and errors remain available.
+- Jupyter binds only to the configured Tailscale IPv4 address and uses no port
+  fallback. The service is not exposed on `0.0.0.0`.
+- Jupyter's origin and XSRF checks remain enabled. Remote Host headers are allowed
+  because direct access uses a non-loopback Tailscale IP.
+- The URL uses HTTP because Tailscale encrypts traffic between tailnet devices.
+  Do not expose this listener to the public internet or a non-Tailscale network.
+- A Jupyter session permits arbitrary code execution as the `jetson` user. Treat
+  its token as a password and keep notebook contents trusted.
 
 Do not place camera URLs, passwords, tokens, or other credentials in this
-repository. Device configuration must be supplied through ignored environment
-files or host-level service configuration.
+repository. Device configuration belongs in the generated host environment file.

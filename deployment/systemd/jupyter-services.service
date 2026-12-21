@@ -1,0 +1,21 @@
+[Unit]
+Description=JupyterLab services workspace
+
+[Service]
+Type=simple
+EnvironmentFile=%h/.config/jupyter-services/environment
+Environment=PYTHONUNBUFFERED=1
+WorkingDirectory=%h
+ExecStart=%h/.venvs/jupyter-services/bin/jupyter lab --config=%h/services/jupyter-services/deployment/jupyter_server_config.py
+Restart=on-failure
+RestartSec=5s
+KillSignal=SIGINT
+TimeoutStopSec=30s
+UMask=0077
+NoNewPrivileges=yes
+LockPersonality=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+
+[Install]
+WantedBy=default.target
