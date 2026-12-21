@@ -112,8 +112,16 @@ except BaseException:
     raise
 PY
 
-if [[ ! -x "$VENV_DIR/bin/python" ]]; then
-    python3 -m venv "$VENV_DIR"
+if [[ ! -x "$VENV_DIR/bin/python" ]] \
+    || ! "$VENV_DIR/bin/python" -m pip --version >/dev/null 2>&1; then
+    if python3 -m virtualenv --version >/dev/null 2>&1; then
+        # JetPack images may omit python3-venv while providing user virtualenv.
+        python3 -m virtualenv --clear "$VENV_DIR"
+    elif ! python3 -m venv "$VENV_DIR"; then
+        printf '%s\n' \
+            "A working python3-venv or virtualenv installation is required" >&2
+        exit 1
+    fi
 fi
 
 "$VENV_DIR/bin/python" -m pip install --upgrade "$REPO_DIR[notebook]"
