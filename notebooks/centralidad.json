@@ -1,0 +1,53 @@
+{
+  "display_frame": 397,
+  "resolution_wh": [
+    1280,
+    720
+  ],
+  "roi_general": [
+    256,
+    72,
+    1024,
+    396
+  ],
+  "roi_patin": [
+    420,
+    170,
+    940,
+    270
+  ],
+  "roi_perfiles": [
+    256,
+    72,
+    1024,
+    240
+  ],
+  "A_ref": [
+    475,
+    203
+  ],
+  "B_ref": [
+    855,
+    203
+  ],
+  "espesor_ref_px": 22,
+  "tolerancia_espesor_px": 5,
+  "tolerancia_y_px": 40,
+  "gradient_threshold": 0.08,
+  "min_support_fraction": 0.2,
+  "ambiguity_margin": 0.08,
+  "min_pair_score": 0.6,
+  "closing_hw": [
+    1,
+    9
+  ],
+  "closing_activo": true,
+  "profile_gradient_threshold": 0.06,
+  "profile_min_support_fraction": 0.25,
+  "profile_pair_max_gap_px": 18,
+  "profile_slope_tolerance": 0.1,
+  "parallel_epsilon": 0.1,
+  "tramo": 120,
+  "zona_central": 80,
+  "calibracion_fisica_validada": false
+}
