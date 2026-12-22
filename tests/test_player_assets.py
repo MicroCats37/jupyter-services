@@ -6,9 +6,17 @@ pytest.importorskip("anywidget")
 from jupyter_services import Player
 
 
+def _asset_source(asset):
+    """AnyWidget exposes assets as a path string or as a FileContents wrapper."""
+
+    text = str(asset)
+    assert text.strip()
+    return text
+
+
 def test_player_assets_resolve_from_the_installed_package():
-    assert isinstance(Player._esm, str) and Player._esm.strip()
-    assert isinstance(Player._css, str) and Player._css.strip()
+    assert _asset_source(Player._esm).strip()
+    assert _asset_source(Player._css).strip()
 
 
 def test_player_resends_latest_frame_when_frontend_becomes_ready(monkeypatch):
@@ -72,9 +80,7 @@ def test_selection_callbacks_are_dropped_on_close():
 
 
 def test_player_assets_support_pointer_selection():
-    from pathlib import Path
-
-    source = Path(Player._esm).read_text(encoding="utf-8")
+    source = _asset_source(Player._esm)
 
     assert "pointerdown" in source
     assert "getBoundingClientRect" in source
