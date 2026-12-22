@@ -97,12 +97,40 @@ class Player(anywidget.AnyWidget):
     codec = traitlets.Unicode("jpeg").tag(sync=True)
     quality = traitlets.Int(80).tag(sync=True)
 
+    overlays = traitlets.List(default_value=[]).tag(sync=True)
+    selectable = traitlets.Bool(False).tag(sync=True)
+
     def __init__(self, **kwargs: Any) -> None:
         super().__init__(**kwargs)
         self._closed = False
         self._last_message: dict | None = None
         self._last_payload: bytes | None = None
+        self._selection_callbacks: list[Any] = []
         self.on_msg(self._handle_custom_message)
+
+    def set_overlays(self, overlays: list[dict[str, Any]]) -> "Player":
+        """Reemplaza los rectángulos dibujados sobre el frame.
+
+        Cada rectángulo es un ``dict`` con ``x1``, ``y1``, ``x2``, ``y2`` en
+        coordenadas de la imagen origen, más ``color``, ``label`` y
+        ``selected`` opcionales.
+        """
+
+        if self._closed:
+            return self
+        self.overlays = [dict(item) for item in overlays]
+        return self
+
+    def on_selection(self, callback: Any) -> "Player":
+        """Registra un callback ``callback(rect)`` para arrastres del puntero.
+
+        ``rect`` es ``[x1, y1, x2, y2]`` en coordenadas de la imagen origen,
+        ya normalizado y recortado a los límites del frame.
+        """
+
+        if callback not in self._selection_callbacks:
+            self._selection_callbacks.append(callback)
+        return self
 
     @property
     def closed(self) -> bool:
@@ -146,6 +174,8 @@ class Player(anywidget.AnyWidget):
             "meta": self.meta,
             "layout": self.layout,
             "size": [int(rgb.shape[1]), int(rgb.shape[0])],
+            "overlays": self.overlays,
+            "selectable": self.selectable,
         }
         self._last_payload = payload
         self._send_last_frame()
@@ -156,6 +186,21 @@ class Player(anywidget.AnyWidget):
     ) -> None:
         if content.get("kind") == "ready":
             self._send_last_frame()
+            return
+
+        if content.get("kind") != "selection":
+            return
+
+        rect = content.get("rect")
+        if not isinstance(rect, (list, tuple)) or len(rect) != 4:
+            return
+        try:
+            normalized = [int(round(float(value))) for value in rect]
+        except (TypeError, ValueError):
+            return
+
+        for callback in list(self._selection_callbacks):
+            callback(normalized)
 
     def _send_last_frame(self) -> None:
         if self._closed or self._last_message is None or self._last_payload is None:
@@ -171,3 +216,4 @@ class Player(anywidget.AnyWidget):
         self.send({"kind": "close"})
         self._last_message = None
         self._last_payload = None
+        self._selection_callbacks.clear()
