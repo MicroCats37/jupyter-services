@@ -273,6 +273,22 @@ def test_pipeline_source_jump_clears_profile_tracks_and_increments_epoch():
     json.dumps(result.to_dict(), allow_nan=False)
 
 
+def test_sampled_sequence_keeps_state_across_monotonic_frame_gaps():
+    pipeline = MultiProfilePipeline(MultiProfileConfig(variant="V3"))
+    blank = np.zeros((3, 64, 96), dtype=np.uint8)
+    first = pipeline.step(blank, FrameMeta("clip", 0, 0, "synthetic"))
+
+    sampled = pipeline.step(
+        blank,
+        FrameMeta("clip", 24, 100_000_000, "synthetic"),
+        sampled=True,
+    )
+
+    assert sampled.epoch == first.epoch
+    assert sampled.processing_mode == "sampled"
+    assert sampled.diagnostics["source_frame_gap"] == 24
+
+
 def test_v3_gaussian_prior_prefers_compatible_head_after_geometry_validation():
     config = MultiProfileConfig(
         variant="V3",

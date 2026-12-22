@@ -147,19 +147,36 @@ class MultiProfilePipeline:
         self.last_reset_reason = state["last_reset_reason"]
 
     @staticmethod
-    def _sequential(previous: FrameMeta, current: FrameMeta) -> bool:
+    def _sequential(
+        previous: FrameMeta,
+        current: FrameMeta,
+        *,
+        sampled: bool = False,
+    ) -> bool:
         if previous.source_id != current.source_id:
             return False
         try:
-            frame_is_next = int(current.frame_id) == int(previous.frame_id) + 1
+            frame_delta = int(current.frame_id) - int(previous.frame_id)
+            frame_is_next = frame_delta > 0 if sampled else frame_delta == 1
         except (TypeError, ValueError):
             frame_is_next = str(current.frame_id) != str(previous.frame_id)
         return frame_is_next and current.pts_ns > previous.pts_ns
 
-    def step(self, frame: Any, meta: FrameMeta) -> MultiProfileResult:
+    def step(
+        self,
+        frame: Any,
+        meta: FrameMeta,
+        *,
+        sampled: bool = False,
+    ) -> MultiProfileResult:
         if self.last_meta == meta and self.last_result is not None:
             return self.last_result
-        if self.last_meta is not None and not self._sequential(self.last_meta, meta):
+        previous_meta = self.last_meta
+        if previous_meta is not None and not self._sequential(
+            previous_meta,
+            meta,
+            sampled=sampled,
+        ):
             reason = "source_changed" if self.last_meta.source_id != meta.source_id else "non_sequential_source_jump"
             self.reset(reason)
 
@@ -261,7 +278,15 @@ class MultiProfilePipeline:
             rejections=rejections,
             stage_latency_ms=latencies,
             views=views,
+            processing_mode="sampled" if sampled else "sequential",
         )
+        if previous_meta is not None and sampled:
+            try:
+                result.diagnostics["source_frame_gap"] = int(meta.frame_id) - int(
+                    previous_meta.frame_id
+                )
+            except (TypeError, ValueError):
+                result.diagnostics["source_frame_gap"] = None
         self.last_meta = meta
         self.last_result = result
         return result
@@ -321,6 +346,7 @@ class VariantRunner:
         meta: FrameMeta,
         *,
         isolated: bool = False,
+        sampled: bool = False,
     ) -> VariantOutput:
         identity = FrameIdentity(str(meta.frame_id), int(meta.pts_ns), self.directional_config.version)
         if variant == "V0":
@@ -333,7 +359,11 @@ class VariantRunner:
             payload = {"variant": variant, "directional": result.to_dict(), "frame": meta.to_dict()}
             return VariantOutput(variant, result.state, result.views, payload, "stateless")
         pipeline = self.pipelines[variant]
-        result = pipeline.isolated(frame, meta) if isolated else pipeline.step(frame, meta)
+        result = (
+            pipeline.isolated(frame, meta)
+            if isolated
+            else pipeline.step(frame, meta, sampled=sampled)
+        )
         return VariantOutput(variant, result.head.state.value, result.views, result.to_dict(), result.processing_mode)
 
 
