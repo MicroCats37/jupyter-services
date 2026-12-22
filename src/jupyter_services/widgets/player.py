@@ -100,6 +100,9 @@ class Player(anywidget.AnyWidget):
     def __init__(self, **kwargs: Any) -> None:
         super().__init__(**kwargs)
         self._closed = False
+        self._last_message: dict | None = None
+        self._last_payload: bytes | None = None
+        self.on_msg(self._handle_custom_message)
 
     @property
     def closed(self) -> bool:
@@ -137,17 +140,27 @@ class Player(anywidget.AnyWidget):
         rgb = to_rgb_uint8(image)
         payload = encode(rgb, self.codec, self.quality)
 
-        self.send(
-            {
-                "kind": "frame",
-                "codec": self.codec,
-                "meta": self.meta,
-                "layout": self.layout,
-                "size": [int(rgb.shape[1]), int(rgb.shape[0])],
-            },
-            buffers=[payload],
-        )
+        self._last_message = {
+            "kind": "frame",
+            "codec": self.codec,
+            "meta": self.meta,
+            "layout": self.layout,
+            "size": [int(rgb.shape[1]), int(rgb.shape[0])],
+        }
+        self._last_payload = payload
+        self._send_last_frame()
         return self
+
+    def _handle_custom_message(
+        self, _widget: Any, content: dict, _buffers: list[bytes]
+    ) -> None:
+        if content.get("kind") == "ready":
+            self._send_last_frame()
+
+    def _send_last_frame(self) -> None:
+        if self._closed or self._last_message is None or self._last_payload is None:
+            return
+        self.send(self._last_message, buffers=[self._last_payload])
 
     def close(self) -> None:
         """Libera el widget. No detiene otras salidas."""
@@ -156,3 +169,5 @@ class Player(anywidget.AnyWidget):
             return
         self._closed = True
         self.send({"kind": "close"})
+        self._last_message = None
+        self._last_payload = None

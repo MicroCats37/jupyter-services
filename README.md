@@ -7,20 +7,24 @@ The project is intentionally independent from the production pantograph worker.
 Its core can display NumPy images without opening RTSP connections or initializing
 CUDA. PyTorch, Kornia, GStreamer, and JupyterLab are optional integrations.
 
-> **Status:** Work in progress. The reusable player, grid compositor, C4 geometry,
-> and first directional pantograph experiment are present. The detector is not
-> yet validated on real footage; RTSP sources and runtime orchestration remain
+> **Status:** Work in progress. V0/V1 references and validation-ready V2/V3
+> multiprofile experiments are present. The detectors are not yet validated on
+> annotated real footage; physical calibration and production integration remain
 > future work.
 
 ## Current capabilities
 
 - AnyWidget image player with binary JPEG or PNG frame updates.
+- Indexed OpenCV local-file source with deterministic seeks and bounded memory.
 - NumPy or PyTorch grid compositor with letterboxing.
 - Explicit unavailable cells instead of reusing stale frame data.
 - Experimental A/B/C/P pantograph geometry and configurable 120/80 cm rule.
 - One-frame directional Torch/Kornia detector with named intermediate views,
   bounded batched line scoring, explicit indeterminate states, and an optional
   read-only adapter for comparison with the production detector.
+- Stateful V2 paired-bar and V3 Gaussian-prior experiments with eight-column gap
+  coverage, grouped two-edge profiles, independent IDs and intersections,
+  reset/snapshot/restore, JSON-safe diagnostics, and no production side effects.
 - Pure CPU tests that require no camera, CUDA device, or Jetson connection.
 
 ## Development
@@ -54,6 +58,20 @@ mosaic = Grid(rows=2, cols=2).compose(views)
 player = Player().display()
 player.update(mosaic.image, layout=mosaic.layout)
 ```
+
+## Local video example
+
+```python
+from jupyter_services import LocalVideoSource
+
+with LocalVideoSource("/path/to/clip.mp4") as source:
+    frame = source.read(0)
+    print(source.info.to_dict(), frame.to_dict())
+```
+
+Frames are RGB `uint8` arrays in CHW layout, ready for the experimental
+`compare_frame` pipeline. Sequential reads decode forward; indexed reads seek
+without loading the complete video into memory.
 
 ## Jetson deployment
 

@@ -24,6 +24,8 @@ dependencies = [
 torch = ["torch", "kornia"]
 # Decodificación por GStreamer (RTSP y archivos).
 gstreamer = ["PyGObject"]
+# Decodificación local de archivos sin interfaz gráfica.
+video = ["opencv-python-headless>=4.8"]
 # JupyterLab como banco de trabajo.
 notebook = ["jupyterlab>=4"]
 # Pruebas.

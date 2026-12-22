@@ -76,6 +76,9 @@ export default {
       }
     });
 
+    // The first Python update may happen before AnyWidget mounts this view.
+    model.send({ kind: "ready" });
+
     return () => {
       closed = true;
       pending = null;

@@ -13,12 +13,25 @@ from __future__ import annotations
 
 from typing import Any
 
-__all__ = ["Player", "Grid", "Mosaic", "Slider", "Playback", "Runner"]
+__all__ = [
+    "Player",
+    "Grid",
+    "Mosaic",
+    "LocalVideoSource",
+    "VideoFrame",
+    "VideoInfo",
+    "Slider",
+    "Playback",
+    "Runner",
+]
 
 _LAZY: dict[str, tuple[str, str]] = {
     "Player": ("jupyter_services.widgets", "Player"),
     "Grid": ("jupyter_services.composition", "Grid"),
     "Mosaic": ("jupyter_services.composition", "Mosaic"),
+    "LocalVideoSource": ("jupyter_services.sources", "LocalVideoSource"),
+    "VideoFrame": ("jupyter_services.sources", "VideoFrame"),
+    "VideoInfo": ("jupyter_services.sources", "VideoInfo"),
     "Slider": ("jupyter_services.controls", "Slider"),
     "Playback": ("jupyter_services.runtime", "Playback"),
     "Runner": ("jupyter_services.runtime", "Runner"),
